@@ -1,0 +1,10 @@
+# Data tier for one environment: a PostgreSQL cluster per service (CloudNativePG) and Redpanda.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - catalog-db.yaml
+  - inventory-db.yaml
+  - orders-db.yaml
+  - payments-db.yaml
+  - redpanda.yaml
+  - topics.yaml

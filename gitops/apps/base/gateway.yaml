@@ -1,0 +1,30 @@
+# The single public entry point (the same Envoy Gateway facade as muk-platform-modernization).
+# The EnvoyProxy gives the generated Service a fixed name, `muk-gateway` in envoy-gateway-system,
+# so the synthetic shopper and the tests can reach it without looking it up.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: muk
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        name: muk-gateway
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: muk
+spec:
+  gatewayClassName: muk
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: muk
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80

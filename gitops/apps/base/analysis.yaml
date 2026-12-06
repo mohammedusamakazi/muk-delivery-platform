@@ -1,0 +1,48 @@
+# How a canary is judged. Both queries select the canary's pods only (by their pod-template
+# hash), so the verdict is about the new version alone, not diluted by the healthy stable pods.
+# Any failed measurement fails the analysis, and Argo Rollouts aborts the release: weights go
+# back to 100% stable and the canary pods are scaled down.
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: canary-health
+spec:
+  args:
+    - name: service
+    - name: canary-hash
+  metrics:
+    # Share of the canary's requests that returned 5xx over the last minute. No traffic at
+    # all returns no data, which counts as an error: an unobserved canary is never promoted.
+    - name: error-rate
+      initialDelay: 45s
+      interval: 20s
+      count: 4
+      failureLimit: 0
+      consecutiveErrorLimit: 3
+      successCondition: result[0] <= 0.01
+      provider:
+        prometheus:
+          address: http://kps-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            (
+              sum(rate(http_requests_total{service="{{args.service}}", rollouts_pod_template_hash="{{args.canary-hash}}", status=~"5.."}[1m]))
+              or vector(0)
+            )
+            /
+            sum(rate(http_requests_total{service="{{args.service}}", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+    # 95th percentile latency of the canary. NaN (too few requests in the window) is not a failure;
+    # the error-rate metric already refuses a canary that receives no traffic.
+    - name: p95-latency
+      initialDelay: 45s
+      interval: 20s
+      count: 4
+      failureLimit: 0
+      consecutiveErrorLimit: 3
+      successCondition: isNaN(result[0]) || result[0] <= 0.5
+      provider:
+        prometheus:
+          address: http://kps-prometheus.monitoring.svc.cluster.local:9090
+          query: |
+            histogram_quantile(0.95,
+              sum by (le) (rate(http_request_duration_seconds_bucket{service="{{args.service}}", rollouts_pod_template_hash="{{args.canary-hash}}"}[1m]))
+            )

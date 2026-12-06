@@ -1,0 +1,28 @@
+# The storefront: every first-party workload, its traffic routing and how its canaries are judged.
+# Environments (../../envs/*) add the namespace, image digests and sizing on top of this.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gateway.yaml
+  - analysis.yaml
+  - podmonitor.yaml
+  - legacypay.yaml
+  - catalog.yaml
+  - catalog-seed.yaml
+  - inventory.yaml
+  - inventory-seed.yaml
+  - orders.yaml
+  - payments.yaml
+  - shopper.yaml
+configMapGenerator:
+  # Shared settings, read by every service through envFrom.
+  - name: muk-config
+    options:
+      disableNameSuffixHash: true
+    literals:
+      - LEGACYPAY_URL=http://legacypay:8000
+      - CATALOG_URL=http://catalog:8080
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+  - name: synthetic-shopper
+    files:
+      - shopper.js

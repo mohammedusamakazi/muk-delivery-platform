@@ -1,0 +1,39 @@
+# Prod: three replicas, load balancer. Promoted from stage by pull request; never released to directly.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: muk
+resources:
+  - namespace.yaml
+  - ../../apps/data
+  - ../../apps/base
+patches:
+  # Same canary plan as dev, more replicas.
+  - target: { kind: Rollout }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 3
+  # A real cloud load balancer in front of the gateway (kind has none, so dev keeps ClusterIP).
+  - target: { kind: EnvoyProxy, name: muk }
+    patch: |-
+      - op: replace
+        path: /spec/provider/kubernetes/envoyService/type
+        value: LoadBalancer
+
+# --- images: managed by scripts/set-images.py (release and promote pipelines). Digests only. ---
+images:
+  - name: muk-delivery/catalog
+    newName: ghcr.io/mohammedusamakazi/muk-delivery/catalog
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: muk-delivery/inventory
+    newName: ghcr.io/mohammedusamakazi/muk-delivery/inventory
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: muk-delivery/orders
+    newName: ghcr.io/mohammedusamakazi/muk-delivery/orders
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: muk-delivery/payments
+    newName: ghcr.io/mohammedusamakazi/muk-delivery/payments
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  - name: muk-delivery/legacypay
+    newName: ghcr.io/mohammedusamakazi/muk-delivery/legacypay
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000

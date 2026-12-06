@@ -1,0 +1,13 @@
+# Demo: a healthy new catalog version. Same signed image as dev; only the pod template changes
+# (a release label), which is enough for Argo Rollouts to start a canary. The analysis passes at
+# 20% and 50%, and the canary is promoted to 100% with no human involved.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../envs/dev
+patches:
+  - target: { kind: Rollout, name: catalog }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: DEMO_RELEASE, value: canary-good }

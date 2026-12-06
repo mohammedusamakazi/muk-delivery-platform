@@ -1,0 +1,17 @@
+# Demo: a broken new catalog version. FAULT_ERROR_RATE=0.3 makes 30% of its API requests fail
+# with HTTP 500 (health checks still pass, so Kubernetes alone would happily ship it). The
+# canary analysis sees an error rate far above 1% at the 20% step and aborts the release:
+# traffic returns to the stable version automatically.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../envs/dev
+patches:
+  - target: { kind: Rollout, name: catalog }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: DEMO_RELEASE, value: canary-bad }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: FAULT_ERROR_RATE, value: "0.3" }
