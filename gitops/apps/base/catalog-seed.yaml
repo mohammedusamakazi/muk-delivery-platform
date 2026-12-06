@@ -11,6 +11,9 @@ metadata:
     argocd.argoproj.io/hook: Sync
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
 spec:
+  # A hook that can never start (for example, an image the admission gate refuses) must fail, so
+  # Argo CD retries the sync instead of waiting for it forever.
+  activeDeadlineSeconds: 600
   backoffLimit: 10
   template:
     metadata:

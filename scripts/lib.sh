@@ -50,20 +50,17 @@ stop_port_forwards() {
 wait_http() {
   local attempts="${2:-60}"
   for _ in $(seq 1 "$attempts"); do
-    if curl -fsS -o /dev/null "$1"; then return 0; fi
+    if curl -fs -o /dev/null "$1"; then return 0; fi
     sleep 2
   done
   fail "timed out waiting for $1"
 }
 
-# pin_root <revision> [storefront-path]
-# Points the root Application, and every child that reads this repository, at one Git revision.
-# CI uses it to deploy the exact commit under test; the demos also use it to switch the storefront
-# to a demo overlay. On a real cluster nothing calls this: everything follows `main`.
-pin_root() {
-  local revision="$1" path="${2:-}"
-  local patch
-  patch="$(python3 - "$revision" "$path" <<'PY'
+# root_patch <revision> [storefront-path]
+# Prints a merge patch that points the root Application, and every child that reads this repository,
+# at one Git revision (and optionally the storefront at another path).
+root_patch() {
+  python3 - "$1" "${2:-}" <<'PY'
 import json, sys
 revision, path = sys.argv[1], sys.argv[2]
 patches = [{
@@ -77,8 +74,13 @@ if path:
     })
 print(json.dumps({"spec": {"source": {"targetRevision": revision, "kustomize": {"patches": patches}}}}))
 PY
-)"
-  kubectl -n argocd patch application root --type merge -p "$patch" >/dev/null
+}
+
+# pin_root <revision> [storefront-path]
+# Re-points a running cluster's root Application (see root_patch). The demos use it to switch the
+# storefront to a demo overlay. On a real cluster nothing calls this: everything follows `main`.
+pin_root() {
+  kubectl -n argocd patch application root --type merge -p "$(root_patch "$@")" >/dev/null
   # Ask Argo CD to look at Git now instead of at the next poll.
   kubectl -n argocd annotate application root argocd.argoproj.io/refresh=hard --overwrite >/dev/null
 }
