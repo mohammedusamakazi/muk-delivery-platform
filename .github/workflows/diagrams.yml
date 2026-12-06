@@ -4,6 +4,7 @@
 name: diagrams
 
 on:
+  workflow_dispatch:
   pull_request:
     paths: ["docs/diagrams/**", ".github/workflows/diagrams.yml"]
   push:

@@ -64,7 +64,8 @@ every image**, and **every release has to prove itself on real traffic** before 
 | **environments** | dev, stage and prod overlays; they differ in size and image digests, never in the canary plan | [`gitops/envs`](gitops/envs) |
 
 The storefront itself (catalog, inventory, orders, payments, their databases and Redpanda) is the system
-built in muk-platform-modernization, consumed here as signed images.
+built in muk-platform-modernization, consumed here as signed images. Namespaces, sync waves, the request
+path, how a canary is judged and what happens when each part fails: **[docs/architecture.md](docs/architecture.md)**.
 
 ## Tech stack, and why
 
@@ -151,6 +152,24 @@ in [GitHub Actions](.github/workflows/e2e-kind.yml).
 | [0009](docs/adr/0009-config-repo-separate-from-source.md) | Deployment repository separate from application source |
 | [0010](docs/adr/0010-kind-in-ci-eks-optional.md) | kind in CI as the source of truth; EKS optional |
 
+## Proven in CI
+
+Every pull request and every push to `main` deploys the platform to a fresh cluster and checks it end to
+end. From the run that took the first release to production (6 December 2026, `e2e (kind)` on PR #3):
+
+| Check | Result |
+|---|---|
+| Platform from Git | 9 of 9 Argo CD Applications Synced and Healthy on a fresh kind cluster |
+| Admission gate | signed + digest + limits **admitted**; unsigned, `:latest` and no-limits pods **denied**, each with its reason |
+| Customer flow | 12 products listed, stock read, order **CONFIRMED** and payment **CAPTURED** through the gateway |
+| Broken canary (`FAULT_ERROR_RATE=0.3`) | analysis failed at 20%; **aborted automatically within about a minute** of the canary getting traffic; 100/100 requests then returned 200 |
+| Healthy canary | passed analysis at 20% and at 50%; **promoted to 100% automatically** in about 3½ minutes |
+| Release pipeline | 5 images built, Trivy gate passed, SBOMs attached, keyless signatures and attestations verified |
+| Promotion | dev → stage → prod by pull requests #1, #2 and #3; all three environments carry identical digests |
+
+The latest results are always in the [`e2e (kind)` runs](https://github.com/mohammedusamakazi/muk-delivery-platform/actions/workflows/e2e-kind.yml);
+each run's log shows every step above.
+
 ## CI
 
 | Workflow | Trigger | What it proves |
@@ -195,7 +214,7 @@ The short version (the full list is in [docs/production.md](docs/production.md))
 ├── tests/e2e/                admission gate, smoke, canary rollback and promotion
 ├── scripts/ Makefile         one command per step
 ├── infra/aws/                Terraform: one EKS cluster per environment (optional, validated in CI)
-└── docs/                     concepts, tech stack, release flow, runbook, production, AWS, ADRs, diagrams
+└── docs/                     architecture, concepts, tech stack, release flow, runbook, production, AWS, ADRs, diagrams
 ```
 
 ---
