@@ -1,0 +1,37 @@
+# Guardrail 3: every first-party container declares what it needs and its memory ceiling, so one
+# misbehaving release cannot starve its neighbours on the node.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-resource-limits
+  annotations:
+    policies.kyverno.io/title: Requests and memory limits required
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    # First-party workloads only: our services and their bootstrap jobs, in any namespace.
+    objectSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/part-of
+          operator: In
+          values: [muk, muk-bootstrap]
+  variables:
+    - name: containers
+      expression: object.spec.containers + object.spec.?initContainers.orValue([])
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+          has(c.resources) &&
+          has(c.resources.requests) && 'cpu' in c.resources.requests && 'memory' in c.resources.requests &&
+          has(c.resources.limits) && 'memory' in c.resources.limits)
+      messageExpression: >-
+        'every container needs resources.requests.cpu, resources.requests.memory and resources.limits.memory: ' +
+        variables.containers.filter(c,
+          !(has(c.resources) && has(c.resources.requests) && 'cpu' in c.resources.requests &&
+            'memory' in c.resources.requests && has(c.resources.limits) && 'memory' in c.resources.limits)
+        ).map(c, c.name).join(', ')

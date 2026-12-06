@@ -1,0 +1,43 @@
+# Offline tests for the admission policies: `kyverno test policies/tests` (run by the validate workflow).
+# Image signatures need the network (Sigstore, GHCR), so they are proven in the kind e2e instead.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: muk-admission-policies
+policies:
+  - ../require-image-digest.yaml
+  - ../require-resource-limits.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-image-digest
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant, no-resources, no-memory-limit, seed-job-pod]
+    result: pass
+  - policy: require-image-digest
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [latest-tag, version-tag]
+    result: fail
+  - policy: require-resource-limits
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [compliant, latest-tag, version-tag, seed-job-pod]
+    result: pass
+  - policy: require-resource-limits
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [no-resources, no-memory-limit]
+    result: fail
+  # Out of scope: not a first-party workload, so neither policy applies.
+  - policy: require-image-digest
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [synthetic-tool]
+    result: skip
+  - policy: require-resource-limits
+    isValidatingPolicy: true
+    kind: Pod
+    resources: [synthetic-tool]
+    result: skip

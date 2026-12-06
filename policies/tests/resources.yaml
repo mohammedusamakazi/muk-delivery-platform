@@ -1,0 +1,99 @@
+# Pods the policies are tested against. Digests here are fake: signatures are tested in the kind e2e.
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: compliant
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: latest-tag
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog:latest
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: version-tag
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog:1.4.2
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-resources
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog@sha256:1111111111111111111111111111111111111111111111111111111111111111
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-memory-limit
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: seed-job-pod
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk-bootstrap
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/mohammedusamakazi/muk-delivery/catalog@sha256:1111111111111111111111111111111111111111111111111111111111111111
+      resources:
+        requests: { cpu: 25m, memory: 32Mi }
+        limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: synthetic-tool
+  namespace: muk
+  labels:
+    app.kubernetes.io/part-of: muk-synthetic
+spec:
+  containers:
+    - name: app
+      image: grafana/k6:latest

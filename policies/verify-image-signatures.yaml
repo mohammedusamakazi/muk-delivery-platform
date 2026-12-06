@@ -1,0 +1,56 @@
+# Guardrail 1: a first-party pod may only run an image that our release pipeline built and signed.
+# The signature is keyless (Sigstore): it proves "built by release.yml on main of this repository",
+# with no private key anywhere. The image must also carry a signed SPDX SBOM attestation.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: Signed images only
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    # First-party workloads only: our services and their bootstrap jobs, in any namespace.
+    objectSelector:
+      matchExpressions:
+        - key: app.kubernetes.io/part-of
+          operator: In
+          values: [muk, muk-bootstrap]
+  # Every digest-pinned image of a matched pod, whatever its registry. Tagged images never get
+  # this far: require-image-digest rejects them, so each bad pod fails for one clear reason.
+  matchImageReferences:
+    - glob: "*@sha256:*"
+  validationConfigurations:
+    required: true
+    verifyDigest: true
+    mutateDigest: false
+  attestors:
+    - name: releasePipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/mohammedusamakazi/muk-delivery-platform/.github/workflows/release.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  attestations:
+    - name: sbom
+      intoto:
+        type: https://spdx.dev/Document
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.releasePipeline])).all(e, e > 0)
+      message: >-
+        image is not signed by the release pipeline (release.yml on main of
+        mohammedusamakazi/muk-delivery-platform)
+    - expression: >-
+        images.containers.map(image, verifyAttestationSignatures(image, attestations.sbom, [attestors.releasePipeline])).all(e, e > 0)
+      message: image has no SBOM attestation signed by the release pipeline
