@@ -2,7 +2,7 @@
 # every service is built from this exact commit of the application repository,
 # scanned, given an SBOM, signed, pushed by digest, and proposed to `dev` by pull request.
 repository: mohammedusamakazi/muk-platform-modernization
-commit: dc17485e8f7cabed5a2aa21261987e4b27291a3e
+commit: 639b0929c53b8889516dc20e0cab67cc5d08d860
 services:
   - { name: catalog, path: services/catalog }
   - { name: inventory, path: services/inventory }
