@@ -24,16 +24,16 @@ patches:
 images:
   - name: muk-delivery/catalog
     newName: ghcr.io/mohammedusamakazi/muk-delivery/catalog
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:14c18a9998a33e24f7880708af7a34bb3d8c72e937f71696c9f26277a2706fb0
   - name: muk-delivery/inventory
     newName: ghcr.io/mohammedusamakazi/muk-delivery/inventory
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:784bde9e46f849a3703530272590e9684213c478dbbefab571592feca803d726
   - name: muk-delivery/orders
     newName: ghcr.io/mohammedusamakazi/muk-delivery/orders
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:97cec21df7a6a4e6bd759dab8ea1fcad2cead1c812524c73199304cc0a3b696e
   - name: muk-delivery/payments
     newName: ghcr.io/mohammedusamakazi/muk-delivery/payments
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:851323f3259aef3fb0853381ab9760b0d6c2ac57dbf422bf96d33640e5d047ba
   - name: muk-delivery/legacypay
     newName: ghcr.io/mohammedusamakazi/muk-delivery/legacypay
-    digest: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    digest: sha256:69af6cf27f22baca517359589f42dcbdc951f1275f35e60f051307b4387c9d61
