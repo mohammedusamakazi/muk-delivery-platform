@@ -1,0 +1,19 @@
+# Rendered manifests and tool downloads
+/out/
+/.bin/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraform.lock.hcl
+
+# Local secrets and editor noise
+.env
+*.local.env
+.DS_Store
+.idea/
+.vscode/

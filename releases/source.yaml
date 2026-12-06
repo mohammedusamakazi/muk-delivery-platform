@@ -1,0 +1,11 @@
+# What the release pipeline builds. Changing this file on `main` starts a release:
+# every service is built from this exact commit of the application repository,
+# scanned, given an SBOM, signed, pushed by digest, and proposed to `dev` by pull request.
+repository: mohammedusamakazi/muk-platform-modernization
+commit: dc17485e8f7cabed5a2aa21261987e4b27291a3e
+services:
+  - { name: catalog, path: services/catalog }
+  - { name: inventory, path: services/inventory }
+  - { name: orders, path: services/orders }
+  - { name: payments, path: services/payments }
+  - { name: legacypay, path: legacypay }
