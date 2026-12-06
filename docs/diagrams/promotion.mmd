@@ -1,0 +1,11 @@
+flowchart LR
+    rel["release.yml<br/>build · scan · sign"] -- "PR: new digests" --> dev
+    subgraph envs ["gitops/envs: the promotion surface"]
+        dev["<b>dev</b><br/>1 replica"] -- "promote.yml PR<br/>same digests" --> stage["<b>stage</b><br/>2 replicas · LB"]
+        stage -- "promote.yml PR<br/>same digests" --> prod["<b>prod</b><br/>3 replicas · LB"]
+    end
+    dev -.-> cd1(["Argo CD · dev cluster"])
+    stage -.-> cd2(["Argo CD · stage cluster"])
+    prod -.-> cd3(["Argo CD · prod cluster"])
+    style prod fill:#0E7C6B,color:#F6F5F1,stroke:#0E7C6B
+    style rel fill:#121A2B,color:#F6F5F1,stroke:#121A2B

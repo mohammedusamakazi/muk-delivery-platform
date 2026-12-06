@@ -1,0 +1,24 @@
+sequenceDiagram
+    autonumber
+    participant Dev as Engineer
+    participant Src as muk-platform-modernization
+    participant Rel as release.yml
+    participant Reg as GHCR + Sigstore
+    participant Repo as this repo (gitops/)
+    participant CD as Argo CD (dev cluster)
+    participant Ky as Kyverno
+    participant Ro as Argo Rollouts
+    Dev->>Repo: PR: pin a new source commit (releases/source.yaml)
+    Repo->>Rel: merged to main → release starts
+    Rel->>Src: check out the pinned commit
+    Rel->>Rel: build · Trivy gate (fixable HIGH/CRITICAL stops here)
+    Rel->>Reg: push by digest · SBOM · keyless sign + attest
+    Rel->>Reg: verify signature and attestation
+    Rel->>Repo: PR: bump gitops/envs/dev digests
+    Dev->>Repo: review and merge
+    CD->>Repo: pull (every minute)
+    CD->>Ky: apply Rollouts (pods are admitted or denied)
+    Ky->>Reg: is this digest signed by release.yml on main?
+    Ky-->>CD: admitted
+    CD->>Ro: new pod template → canary
+    Ro->>Ro: 20% → analysis → 50% → analysis → 100% (or abort)

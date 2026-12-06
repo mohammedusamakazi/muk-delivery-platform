@@ -1,0 +1,17 @@
+stateDiagram-v2
+    direction LR
+    [*] --> Stable: first deploy
+    Stable --> Canary20: new pod template
+    Canary20 --> Analysis1: route 80/20
+    Analysis1 --> Canary50: 5xx ≤ 1% and p95 ≤ 0.5 s
+    Analysis1 --> Aborted: any check fails
+    Canary50 --> Analysis2: route 50/50
+    Analysis2 --> Promoted: checks pass
+    Analysis2 --> Aborted: any check fails
+    Promoted --> Stable: canary becomes stable (100/0)
+    Aborted --> Stable: route back to 100/0 · canary scaled down
+    Canary20: 20% to the canary
+    Canary50: 50% to the canary
+    Analysis1: analysis (canary pods only)
+    Analysis2: analysis (canary pods only)
+    Aborted: aborted (Degraded until the next change)

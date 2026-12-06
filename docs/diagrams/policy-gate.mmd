@@ -1,0 +1,12 @@
+flowchart TD
+    pod(["first-party pod<br/>(part-of: muk or muk-bootstrap)"]) --> d{"image pinned<br/>by digest?"}
+    d -- "no (:latest, :1.4.2)" --> deny1["denied<br/>require-image-digest"]
+    d -- yes --> s{"signed by release.yml on main<br/>+ signed SPDX SBOM?"}
+    s -- no --> deny2["denied<br/>verify-image-signatures"]
+    s -- yes --> l{"cpu + memory requests<br/>and a memory limit?"}
+    l -- no --> deny3["denied<br/>require-resource-limits"]
+    l -- yes --> ok(["admitted"])
+    style ok fill:#0E7C6B,color:#F6F5F1,stroke:#0E7C6B
+    style deny1 fill:#121A2B,color:#F6F5F1,stroke:#121A2B
+    style deny2 fill:#121A2B,color:#F6F5F1,stroke:#121A2B
+    style deny3 fill:#121A2B,color:#F6F5F1,stroke:#121A2B
