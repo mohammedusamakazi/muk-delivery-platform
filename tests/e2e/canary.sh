@@ -32,6 +32,8 @@ weights() {
 }
 
 stable_before="$(rollout_field catalog '{.status.stableRS}')"
+# The canary to wait for must be new: different from stable and from any earlier (aborted) canary.
+previous="$(rollout_field catalog '{.status.currentPodHash}')"
 log "catalog stable revision before: $stable_before (route: $(weights))"
 
 log "pointing the storefront at gitops/demo/canary-$KIND (revision $REVISION)"
@@ -39,7 +41,8 @@ pin_root "$REVISION" "gitops/demo/canary-$KIND"
 
 log "waiting for Argo CD to sync and Argo Rollouts to start a canary"
 deadline=$((SECONDS + 300))
-until [[ "$(rollout_field catalog '{.status.currentPodHash}')" != "$stable_before" ]]; do
+until current="$(rollout_field catalog '{.status.currentPodHash}')" &&
+  [[ "$current" != "$stable_before" && "$current" != "$previous" ]]; do
   ((SECONDS > deadline)) && { show; fail "no canary started within 300s"; }
   sleep 5
 done
@@ -82,9 +85,9 @@ if [[ "$KIND" == bad ]]; then
   errors=0
   for _ in $(seq 1 100); do
     code="$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18081/api/products)"
-    [[ "$code" == 5* ]] && ((errors += 1))
+    [[ "$code" == 200 ]] || ((errors += 1))
   done
-  ((errors == 0)) || fail "$errors/100 requests failed after the rollback"
+  ((errors == 0)) || fail "$errors/100 requests did not return 200 after the rollback"
   pass "100/100 customer requests succeed after the rollback (the faulty version served none)"
 else
   route="$(weights)"

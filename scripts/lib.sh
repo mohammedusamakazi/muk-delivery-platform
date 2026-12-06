@@ -50,7 +50,7 @@ stop_port_forwards() {
 wait_http() {
   local attempts="${2:-60}"
   for _ in $(seq 1 "$attempts"); do
-    if curl -fsS -o /dev/null "$1"; then return 0; fi
+    if curl -fs -o /dev/null "$1"; then return 0; fi
     sleep 2
   done
   fail "timed out waiting for $1"
