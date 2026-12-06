@@ -1,0 +1,4 @@
+environment         = "prod"
+region              = "ap-south-1"
+node_instance_types = ["t3.large"]
+node_count          = 3
