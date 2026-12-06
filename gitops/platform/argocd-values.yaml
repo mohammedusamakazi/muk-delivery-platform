@@ -1,0 +1,52 @@
+# Argo CD itself (Helm chart argo-cd, see versions.env). Installed once per cluster by
+# scripts/bootstrap.sh; everything after that is reconciled from Git.
+dex:
+  enabled: false
+notifications:
+  enabled: false
+applicationSet:
+  replicas: 1
+
+configs:
+  params:
+    # TLS is terminated in front of Argo CD in a real cluster; the demo uses port-forward.
+    server.insecure: true
+    # Diff through the API server (a dry-run server-side apply), so fields that other controllers
+    # own, such as those Argo Rollouts manages, are not reported as drift.
+    controller.diff.server.side: "true"
+  cm:
+    # Re-check Git every minute (the default is three).
+    timeout.reconciliation: 60s
+    # Argo CD no longer reports the health of child Applications by default. App-of-apps sync
+    # waves need it: wave -2 must wait until the platform in wave -3 is actually Healthy.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil and obj.status.health ~= nil then
+        hs.status = obj.status.health.status
+        if obj.status.health.message ~= nil then
+          hs.message = obj.status.health.message
+        end
+      end
+      return hs
+  repositories:
+    # Envoy Gateway publishes its Helm chart to an OCI registry.
+    envoyproxy:
+      name: envoyproxy
+      type: helm
+      url: docker.io/envoyproxy
+      enableOCI: "true"
+
+controller:
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+repoServer:
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+server:
+  resources:
+    requests: { cpu: 25m, memory: 64Mi }
+    limits: { memory: 256Mi }

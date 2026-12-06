@@ -1,0 +1,32 @@
+# Wave 0: the application itself, from the environment's overlay (set per cluster in ../<env>).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: storefront
+  namespace: argocd
+  finalizers:
+    # Deleting this Application deletes what it deployed (and, for the root, every child).
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    muk.dev/source: git
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mohammedusamakazi/muk-delivery-platform.git
+    targetRevision: main
+    path: gitops/envs/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: muk
+  # During a canary, Argo Rollouts owns two things Argo CD would otherwise call drift and undo:
+  # the HTTPRoute weights and the pod-template hash it adds to the stable/canary Service selectors.
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      jqPathExpressions: [".spec.rules[].backendRefs[].weight"]
+    - kind: Service
+      jqPathExpressions: ['.spec.selector."rollouts-pod-template-hash"']
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [ServerSideApply=true, RespectIgnoreDifferences=true]
+    retry: { limit: 10, backoff: { duration: 10s, factor: 2, maxDuration: 3m } }

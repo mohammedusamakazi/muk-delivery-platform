@@ -1,0 +1,11 @@
+# Root of the prod cluster: the shared children, with the storefront pointed at gitops/envs/prod.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+patches:
+  - target: { kind: Application, name: storefront }
+    patch: |-
+      - op: replace
+        path: /spec/source/path
+        value: gitops/envs/prod

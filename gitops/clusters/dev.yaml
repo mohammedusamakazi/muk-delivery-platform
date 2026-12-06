@@ -1,0 +1,21 @@
+# The only object applied by hand to the dev cluster (scripts/bootstrap.sh does it).
+# Everything else is reconciled from Git by Argo CD from here.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    # Deleting this Application deletes what it deployed (and, for the root, every child).
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/mohammedusamakazi/muk-delivery-platform.git
+    targetRevision: main
+    path: gitops/bootstrap/dev
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }

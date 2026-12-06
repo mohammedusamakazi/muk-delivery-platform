@@ -1,0 +1,7 @@
+# One GatewayClass for the cluster, served by Envoy Gateway. Each environment's Gateway uses it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: muk
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
