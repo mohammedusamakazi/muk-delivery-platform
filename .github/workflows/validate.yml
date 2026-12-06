@@ -1,0 +1,39 @@
+# Static checks on every change, no cluster needed: every overlay renders, every object matches
+# its schema (CRDs included), every environment pins images by digest, the admission policies
+# pass their test cases, and the scripts are clean.
+name: validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Load pinned versions
+        run: grep -E '^[A-Z0-9_]+=' versions.env >> "$GITHUB_ENV"
+
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ env.KUBECTL_VERSION }}
+      - name: Install kubeconform and the Kyverno CLI
+        run: |
+          mkdir -p "$HOME/.local/bin" && cd "$HOME/.local/bin"
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" | tar xz kubeconform
+          curl -fsSL "https://github.com/kyverno/kyverno/releases/download/${KYVERNO_VERSION}/kyverno-cli_${KYVERNO_VERSION}_linux_x86_64.tar.gz" | tar xz kyverno
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Render, schemas, digests, policy tests
+        run: make validate
+
+      - name: Shell scripts (shellcheck)
+        run: shellcheck --external-sources scripts/*.sh tests/e2e/*.sh

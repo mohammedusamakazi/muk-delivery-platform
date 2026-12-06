@@ -1,0 +1,89 @@
+# The whole platform on a throwaway kind cluster on the GitHub runner, deployed the GitOps way:
+# Argo CD pulls the commit under test from this repository. Then it proves the guardrails and the
+# autonomy: the admission gate, a customer smoke test, a broken canary rolled back on its own and
+# a healthy canary promoted on its own. The cluster is deleted at the end.
+name: e2e (kind)
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**.md", "infra/**"]
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md", "infra/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      # Argo CD fetches this commit from GitHub, so a pull request is tested exactly as written.
+      REVISION: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Load pinned versions
+        run: grep -E '^[A-Z0-9_]+=' versions.env >> "$GITHUB_ENV"
+
+      - name: Is there a release to deploy?
+        id: release
+        run: |
+          if python3 scripts/set-images.py show dev | grep -q 'sha256:0000000000'; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No release yet::dev has placeholder digests. Merge the first release pull request (see README, First release) and this job deploys it."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            python3 scripts/set-images.py show dev
+          fi
+
+      - if: steps.release.outputs.ready == 'true'
+        uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - if: steps.release.outputs.ready == 'true'
+        uses: azure/setup-kubectl@v4
+        with:
+          version: ${{ env.KUBECTL_VERSION }}
+      - name: Install kind and the Argo Rollouts kubectl plugin
+        if: steps.release.outputs.ready == 'true'
+        run: |
+          curl -fsSLo kind "https://kind.sigs.k8s.io/dl/${KIND_VERSION}/kind-linux-amd64"
+          sudo install kind /usr/local/bin/kind && kind version
+          curl -fsSLo kubectl-argo-rollouts "https://github.com/argoproj/argo-rollouts/releases/download/${ROLLOUTS_VERSION}/kubectl-argo-rollouts-linux-amd64"
+          sudo install kubectl-argo-rollouts /usr/local/bin/kubectl-argo-rollouts
+
+      - name: Create cluster
+        if: steps.release.outputs.ready == 'true'
+        run: make cluster
+      - name: Bootstrap Argo CD (the only manual step on a real cluster)
+        if: steps.release.outputs.ready == 'true'
+        run: make bootstrap ENV=dev REVISION="$REVISION"
+      - name: Wait for platform, policies and storefront to be Synced and Healthy
+        if: steps.release.outputs.ready == 'true'
+        run: make wait
+      - name: Admission gate (signed, digest, limits)
+        if: steps.release.outputs.ready == 'true'
+        run: make gate
+      - name: Smoke test through the gateway
+        if: steps.release.outputs.ready == 'true'
+        run: make smoke
+      - name: Broken canary is rolled back automatically
+        if: steps.release.outputs.ready == 'true'
+        run: make demo-bad REVISION="$REVISION"
+      - name: Healthy canary is promoted automatically
+        if: steps.release.outputs.ready == 'true'
+        run: make demo-good REVISION="$REVISION"
+
+      - name: Diagnose
+        if: failure() && steps.release.outputs.ready == 'true'
+        run: make diagnose
+      - name: Delete cluster
+        if: always() && steps.release.outputs.ready == 'true'
+        run: make down

@@ -1,0 +1,60 @@
+# Promotion is a pull request, never a deploy command: it copies the exact image digests that are
+# running in one environment to the next one (dev -> stage -> prod). Nothing is rebuilt, so what
+# reaches prod is byte-for-byte what was tested. Argo CD deploys it once the PR is merged.
+name: promote
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Promote from (dev goes to stage, stage goes to prod)
+        type: choice
+        options: [dev, stage]
+        default: dev
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # push the promotion branch
+      pull-requests: write # open the pull request
+    steps:
+      - uses: actions/checkout@v6
+      - name: Copy digests
+        id: copy
+        env:
+          FROM: ${{ inputs.from }}
+        run: |
+          to="$([[ "$FROM" == dev ]] && echo stage || echo prod)"
+          echo "to=$to" >> "$GITHUB_OUTPUT"
+          python3 scripts/set-images.py copy "$FROM" "$to"
+          {
+            echo "table<<EOF"
+            echo "| Service | Image |"
+            echo "|---|---|"
+            python3 scripts/set-images.py show "$to" | awk '{ printf "| %s | `%s` |\n", $1, $2 }'
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - name: Open the promotion pull request
+        uses: peter-evans/create-pull-request@v8.1.3
+        with:
+          branch: promote/${{ steps.copy.outputs.to }}
+          delete-branch: true
+          commit-message: "deploy(${{ steps.copy.outputs.to }}): promote from ${{ inputs.from }}"
+          title: "deploy(${{ steps.copy.outputs.to }}): promote from ${{ inputs.from }}"
+          body: |
+            Promotes the images currently in **${{ inputs.from }}** to **${{ steps.copy.outputs.to }}**,
+            by digest. Nothing is rebuilt.
+
+            ${{ steps.copy.outputs.table }}
+
+            **Before merging:** check that ${{ inputs.from }} is healthy (Argo CD Synced and Healthy,
+            no aborted Rollouts). **After merge:** Argo CD in ${{ steps.copy.outputs.to }} syncs, and each
+            changed service goes out as a canary judged on live metrics.
+
+            **Checks:** close and reopen this pull request to run `validate` and `e2e (kind)`
+            (pull requests opened by a workflow do not start other workflows).
